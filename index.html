@@ -2299,7 +2299,7 @@
       }
 
       function syncInvoiceDocTypeUI() {
-        const docType = document.getElementById("invDocType").value;
+        const docType = document.getElementById("invDocType")?.value|| 'FACTURA';
         const isProforma = docType === "PROFORMA";
 
         document.getElementById("invoiceFormTitle").textContent = isProforma
@@ -2312,7 +2312,6 @@
           ? "Validar proforma"
           : "Validar factura";
         document.getElementById("outDocTypeLabel").textContent = docType;
-        document.getElementById("outProformaNote").classList.toggle("hidden", !isProforma);
         document.getElementById("invNumInput").value = String(getNextConsecutive(docType));
         updateInvoicePreview();
       }
