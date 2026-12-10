@@ -1152,7 +1152,7 @@ async function loadCortes() {
           btnEditar.classList.add("hidden");
           closedNotice.classList.add("hidden");
           saveMovBtn.disabled = false;
-          deleteAllBtn.textContent = "Borrar todo";
+         deleteAllBtn.disabled = false;
           return;
         }
 
@@ -1363,6 +1363,7 @@ async function loadCortes() {
             corte.nombre = nombre;
             corte.fecha_inicio = inicio;
             corte.fecha_fin = fin;
+            corte.estado = "cerrado" : "abierto";
             await syncCorteToSupabase(corte);
             showFeedback(document.getElementById("globalAlert"), `Corte "${nombre}" actualizado.`, "ok");
           }
@@ -1710,8 +1711,7 @@ async function loadCortes() {
 
         const saveBtn = document.getElementById("saveMovBtn");
         saveBtn.disabled = true;
-
-   try {
+try {
           if (editId) {
             if (supabaseClient && currentUser) {
               const { error } = await supabaseClient
@@ -1725,8 +1725,7 @@ async function loadCortes() {
               allRecords[idx] = { ...allRecords[idx], monto, categoria, fecha, nota };
             }
             showFeedback(document.getElementById("movementAlert"), "Movimiento actualizado correctamente.", "ok");
-          }
-   }else {
+          } else {
             let newItem = { id: "local_" + Date.now(), monto, categoria, fecha, nota };
             if (supabaseClient && currentUser) {
               const payload = { cantidad: monto, "categoría": categoria, fecha, nota };
@@ -1745,8 +1744,13 @@ async function loadCortes() {
               msg += ` Aviso: la fecha (${formatDisplayDate(fecha)}) está fuera del rango de "${corte.nombre}", por lo que aparecerá en el corte correspondiente a esa fecha.`;
             }
             showFeedback(document.getElementById("movementAlert"), msg, "ok");
-          } catch (error) {
-          showFeedback(document.getElementById("movementAlert"), "Error al guardar: " + err.message, "err");
+          }
+
+          localStorage.setItem(STORAGE_KEYS.LOCAL_RECORDS, JSON.stringify(allRecords));
+          refreshAllViews();
+          resetMovementForm();
+        } catch (error) {
+          showFeedback(document.getElementById("movementAlert"), "Error al guardar: " + error.message, "err");
         } finally {
           saveBtn.disabled = false;
         }
