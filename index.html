@@ -1725,7 +1725,8 @@ async function loadCortes() {
               allRecords[idx] = { ...allRecords[idx], monto, categoria, fecha, nota };
             }
             showFeedback(document.getElementById("movementAlert"), "Movimiento actualizado correctamente.", "ok");
-          } else {
+          }
+   }else {
             let newItem = { id: "local_" + Date.now(), monto, categoria, fecha, nota };
             if (supabaseClient && currentUser) {
               const payload = { cantidad: monto, "categoría": categoria, fecha, nota };
