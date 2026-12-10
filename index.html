@@ -1363,7 +1363,7 @@ async function loadCortes() {
             corte.nombre = nombre;
             corte.fecha_inicio = inicio;
             corte.fecha_fin = fin;
-            corte.estado = "cerrado" : "abierto";
+            corte.estado = fin ? "cerrado" : "abierto";
             await syncCorteToSupabase(corte);
             showFeedback(document.getElementById("globalAlert"), `Corte "${nombre}" actualizado.`, "ok");
           }
