@@ -1054,8 +1054,7 @@
           console.warn("Sincronización de corte en respaldo local:", err.message);
         }
       }
-
-      async function loadCortes() {
+async function loadCortes() {
         let loaded = [];
         if (supabaseClient && currentUser) {
           try {
@@ -1080,11 +1079,18 @@
           }
         }
 
+        // 1. Buscar la fecha más antigua entre los movimientos cargados
+        const oldestDate = allRecords.reduce(
+          (min, r) => (r.fecha && r.fecha < min ? r.fecha : min),
+          firstDayOfMonthISO()
+        );
+
         if (!Array.isArray(loaded) || loaded.length === 0) {
           const defaultCorte = {
             id: "corte_" + Date.now(),
-            nombre: "Corte 1 — Periodo actual",
-            fecha_inicio: firstDayOfMonthISO(),
+            nombre: "Corte 1 — General",
+            // 2. Usar oldestDate en vez de firstDayOfMonthISO()
+            fecha_inicio: oldestDate,
             fecha_fin: null,
             estado: "abierto"
           };
@@ -1103,6 +1109,7 @@
         saveCortesToStorage();
         renderCorteSelector();
       }
+
 
       function renderCorteSelector() {
         const select = document.getElementById("corteSelect");
@@ -1389,8 +1396,8 @@
 
         document.getElementById("movDate").value = todayISO();
         initInvoiceModule();
-        await loadCortes();
         await loadMovements();
+        await loadCortes();
       }
 
       loginForm.addEventListener("submit", async (e) => {
@@ -1489,21 +1496,21 @@
       /* ======================================================================
          CRUD DE MOVIMIENTOS (SUPABASE + RESPALDO LOCAL)
          ====================================================================== */
-      async function loadMovements() {
+   async function loadMovements() {
         if (supabaseClient && currentUser) {
           const { data, error } = await supabaseClient
             .from(MOVIMIENTOS_TABLE)
             .select("*")
-            .order("fecha", { ascending: false });
+            .order("creado_en", { ascending: false });
 
           if (error) {
-            showFeedback(document.getElementById("globalAlert"), "No se pudieron cargar los datos de Supabase: " + error.message, "err");
+            showFeedback(document.getElementById("globalAlert"), "Error al cargar de Supabase: " + error.message, "err");
           } else {
             allRecords = (data || []).map((row) => ({
               id: row.id,
-              monto: Number(row.monto) || 0,
-              categoria: row.categoria || "Gastos",
-              fecha: String(row.fecha || "").slice(0, 10),
+              monto: Number(row.cantidad ?? row.monto) || 0,
+              categoria: row["categoría"] ?? row.categoria ?? "Gastos",
+              fecha: normalizeDateValue(row.fecha),
               nota: row.nota || ""
             }));
             localStorage.setItem(STORAGE_KEYS.LOCAL_RECORDS, JSON.stringify(allRecords));
@@ -1704,12 +1711,12 @@
         const saveBtn = document.getElementById("saveMovBtn");
         saveBtn.disabled = true;
 
-        try {
+   try {
           if (editId) {
             if (supabaseClient && currentUser) {
               const { error } = await supabaseClient
                 .from(MOVIMIENTOS_TABLE)
-                .update({ monto, categoria, fecha, nota })
+                .update({ cantidad: monto, "categoría": categoria, fecha, nota })
                 .eq("id", editId);
               if (error) throw error;
             }
@@ -1721,7 +1728,7 @@
           } else {
             let newItem = { id: "local_" + Date.now(), monto, categoria, fecha, nota };
             if (supabaseClient && currentUser) {
-              const payload = { monto, categoria, fecha, nota, user_id: currentUser.id };
+              const payload = { cantidad: monto, "categoría": categoria, fecha, nota };
               const { data, error } = await supabaseClient
                 .from(MOVIMIENTOS_TABLE)
                 .insert([payload])
@@ -1737,12 +1744,7 @@
               msg += ` Aviso: la fecha (${formatDisplayDate(fecha)}) está fuera del rango de "${corte.nombre}", por lo que aparecerá en el corte correspondiente a esa fecha.`;
             }
             showFeedback(document.getElementById("movementAlert"), msg, "ok");
-          }
-
-          localStorage.setItem(STORAGE_KEYS.LOCAL_RECORDS, JSON.stringify(allRecords));
-          resetMovementForm();
-          refreshAllViews();
-        } catch (err) {
+          } catch (err) {
           showFeedback(document.getElementById("movementAlert"), "Error al guardar: " + err.message, "err");
         } finally {
           saveBtn.disabled = false;
@@ -2080,14 +2082,14 @@
         btn.disabled = true;
         btn.textContent = "Importando...";
 
-        try {
+
+       try {
           if (supabaseClient && currentUser) {
             const payload = pendingExcelRows.map((r) => ({
-              monto: r.monto,
-              categoria: r.categoria,
+              cantidad: r.monto,
+              "categoría": r.categoria,
               fecha: r.fecha,
-              nota: r.nota,
-              user_id: currentUser.id
+              nota: r.nota
             }));
             const { data, error } = await supabaseClient.from(MOVIMIENTOS_TABLE).insert(payload).select();
             if (error) throw error;
@@ -2095,9 +2097,9 @@
               data.forEach((d) => {
                 allRecords.unshift({
                   id: d.id,
-                  monto: Number(d.monto),
-                  categoria: d.categoria,
-                  fecha: String(d.fecha).slice(0, 10),
+                  monto: Number(d.cantidad ?? d.monto) || 0,
+                  categoria: d["categoría"] ?? d.categoria ?? "Gastos",
+                  fecha: normalizeDateValue(d.fecha),
                   nota: d.nota || ""
                 });
               });
@@ -2498,9 +2500,10 @@
           if (supabaseClient && currentUser) {
             const { data, error } = await supabaseClient
               .from(MOVIMIENTOS_TABLE)
-              .insert([{ monto: total, categoria: "Depósitos", fecha, nota, user_id: currentUser.id }])
+            .insert([{ cantidad: total, "categoría": "Depósitos", fecha, nota }])
               .select()
               .single();
+          
             if (error) throw error;
             if (data) newItem.id = data.id;
           }
