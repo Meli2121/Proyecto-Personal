@@ -1744,7 +1744,7 @@ async function loadCortes() {
               msg += ` Aviso: la fecha (${formatDisplayDate(fecha)}) está fuera del rango de "${corte.nombre}", por lo que aparecerá en el corte correspondiente a esa fecha.`;
             }
             showFeedback(document.getElementById("movementAlert"), msg, "ok");
-          } catch (err) {
+          } catch (error) {
           showFeedback(document.getElementById("movementAlert"), "Error al guardar: " + err.message, "err");
         } finally {
           saveBtn.disabled = false;
